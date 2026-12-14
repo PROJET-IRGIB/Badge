@@ -412,12 +412,10 @@
     const app = getApplication();
     const status = byId("my-card-status");
     const zone = byId("student-card-zone");
-    const actions = byId("card-print-actions");
     zone.closest(".student-card-panel")?.classList.toggle("has-approved-card", Boolean(app && app.status === "approved"));
     if (!app || app.status !== "approved") {
       renderedCardKey = "";
       zone.style.display = "none";
-      actions.style.display = "none";
       status.innerHTML = app ? `<div class="pending-card"><span class="status ${app.status === "rejected" ? "rejected" : "pending"}">${app.status === "rejected" ? "Demande rejetée" : "En attente d’approbation"}</span><h3>${app.status === "rejected" ? "Votre carte n’est pas encore disponible." : "La carte apparaîtra après validation."}</h3><p>Matricule temporaire : <b>${esc(app.temporaryMatricule)}</b></p><p class="small muted">Le matricule définitif et le QR de la carte sont créés après approbation.</p></div>` : `<div class="pending-card"><h3>Envoyez d’abord votre demande de badge.</h3><p class="small muted">Un matricule temporaire sera créé à l’envoi. La carte et son QR seront disponibles après approbation.</p></div>`;
       return;
     }
@@ -426,7 +424,6 @@
       : "";
     if (zone.style.display !== "none" && renderedCardKey === cardKey(app) && zone.querySelector(".card-v2-front")) return;
     zone.style.display = "block";
-    actions.style.display = profile?.cardSuspendedAt ? "none" : "flex";
     drawCard(app);
   }
 
@@ -1670,47 +1667,6 @@
     renderAttendance();
     button.disabled = true;
   });
-  byId("print-my-card").addEventListener("click", () => {
-    if (profile?.cardSuspendedAt) { byId("my-card-status").insertAdjacentHTML("beforeend", '<p class="form-message" role="status">Cette carte est temporairement désactivée. Le PDF ne peut pas être téléchargé.</p>'); return; }
-    if (!authorityMarkUrl) { byId("my-card-status").insertAdjacentHTML("beforeend", '<p class="form-message" role="status">Le cachet officiel n’a pas pu être chargé. Rechargez la page avant de télécharger le badge.</p>'); return; }
-    const faces = [...byId("student-card-zone").querySelectorAll(".card-v2")];
-    if (faces.length !== 2) { byId("my-card-status").insertAdjacentHTML("beforeend", '<p class="form-message" role="status">La carte complète n’est pas prête. Rechargez la page puis réessayez.</p>'); return; }
-    const printWindow = window.open("", "irgib-card-print", "popup,width=980,height=820");
-    if (!printWindow) { byId("my-card-status").insertAdjacentHTML("beforeend", '<p class="form-message" role="status">Autorisez l’ouverture de la fenêtre d’impression pour créer le PDF.</p>'); return; }
-    printWindow.opener = null;
-    const stylesUrl = new URL("../assets/styles.css?v=20261104a", location.href).href;
-    const sheets = faces.map(face => {
-      const clone = face.cloneNode(true);
-      clone.querySelectorAll(".card-v2-qr").forEach(qrHost => {
-        const canvas = qrHost.querySelector("canvas");
-        const sourceImage = [...qrHost.querySelectorAll("img")].find(image => image.naturalWidth > 0);
-        let qrSource = "";
-        try { if (canvas?.width && canvas?.height) qrSource = canvas.toDataURL("image/png"); } catch { /* Utilise l’image déjà rendue si le canvas ne peut pas être exporté. */ }
-        if (!qrSource && sourceImage) qrSource = sourceImage.currentSrc || sourceImage.src;
-        qrHost.replaceChildren();
-        if (qrSource) {
-          const image = document.createElement("img");
-          image.src = qrSource;
-          image.alt = "QR de vérification du badge";
-          image.style.cssText = "display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#fff;filter:none";
-          qrHost.append(image);
-        } else {
-          const fallback = document.createElement("span");
-          fallback.className = "qr-fallback";
-          fallback.textContent = "QR indisponible";
-          qrHost.append(fallback);
-        }
-      });
-      clone.querySelectorAll("img").forEach(image => { const src = image.getAttribute("src"); if (src && !src.startsWith("data:")) image.src = new URL(src, location.href).href; });
-      return `<section class="card-print-sheet">${clone.outerHTML}</section>`;
-    }).join("");
-    printWindow.document.open();
-    printWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Carte étudiante IRGIB AFRICA</title><link rel="stylesheet" href="${stylesUrl}"><style>
-      @page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;width:210mm!important;min-width:210mm!important;background:#fff!important}.card-print-sheet{width:210mm;height:297mm;display:grid;place-items:center;overflow:hidden;break-after:page;page-break-after:always}.card-print-sheet:last-child{break-after:auto;page-break-after:auto}.card-print-sheet .card-v2{width:85.6mm!important;height:53.98mm!important;min-width:85.6mm!important;max-width:85.6mm!important;aspect-ratio:auto!important;margin:0!important;padding:2.2mm 2.4mm!important;border-radius:2mm!important;box-shadow:none!important;overflow:hidden!important;break-inside:avoid!important;page-break-inside:avoid!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}.card-print-sheet .card-v2-front{break-after:auto!important;page-break-after:auto!important}.card-print-sheet .card-v2.card-back{display:grid!important;break-before:auto!important;page-break-before:auto!important}.card-print-sheet img{print-color-adjust:exact;-webkit-print-color-adjust:exact} @media print{html,body{width:210mm!important;min-width:210mm!important}.card-print-sheet{height:297mm!important;break-after:page!important;page-break-after:always!important}.card-print-sheet:last-child{break-after:auto!important;page-break-after:auto!important}}
-      </style><style>.card-print-sheet .card-v2-qr{width:18mm!important;height:18mm!important;min-width:18mm!important;min-height:18mm!important;padding:.5mm!important;background:#fff!important;overflow:hidden!important;display:grid!important;place-items:center!important}.card-print-sheet .card-v2-verification{overflow:hidden!important;align-content:center!important;justify-items:center!important}.card-print-sheet .card-v2-qr img{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;background:#fff!important;filter:none!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}</style></head><body>${sheets}<script src="/assets/card-print.js"></script></body></html>`);
-    printWindow.document.close();
-  });
-
   byId("back-to-signup").textContent = "Retour à la connexion";
   byId("banned-return-login").addEventListener("click", () => {
     try { localStorage.removeItem("irgib-banned-account-notice"); } catch {}
