@@ -9,7 +9,7 @@ const APP_SHELL = [
   "/assets/catalog.js?v=20261104a",
   "/assets/pwa-install.js?v=20261024b",
   "/assets/password-visibility.js?v=1",
-  "/etudiant/student.js?v=backend49",
+  "/etudiant/student.js?v=backend50",
   "/assets/benin-coat-of-arms.png",
   "/assets/pwa-192-v4.png",
   "/assets/pwa-512-v4.png",
