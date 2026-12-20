@@ -1,21 +1,26 @@
-const CACHE_NAME = "irgib-student-shell-v74";
+const CACHE_NAME = "irgib-student-shell-v82";
 const APP_SHELL = [
   "/etudiant/",
-  "/assets/styles.css?v=20261109a",
+  "/assets/styles.css?v=20261220f",
   "/assets/guided-tour.js?v=20261107b",
   "/assets/dialog.js?v=20261030a",
   "/assets/card-print.js",
   "/assets/portal-flow.js?v=20261028l",
-  "/assets/catalog.js?v=20261104a",
+  "/assets/holiday-decor.js?v=20261220a",
+  "/assets/holiday-santa.webm",
+  "/assets/holiday-candy.webm",
+  "/assets/catalog.js?v=20261220f",
   "/assets/pwa-install.js?v=20261024b",
   "/assets/password-visibility.js?v=1",
-  "/etudiant/student.js?v=backend50",
+  "/etudiant/student.js?v=backend53",
   "/assets/benin-coat-of-arms.png",
-  "/assets/pwa-192-v4.png",
-  "/assets/pwa-512-v4.png",
+  "/assets/irgib-seal-transparent.png",
+  "/assets/irgib-seal-white.png",
+  "/assets/pwa-192-v6.png",
+  "/assets/pwa-512-v6.png",
   "/assets/push-config.js?v=20261024c",
   "/assets/bootstrap.js?v=backend5",
-  "/manifest.webmanifest?v=4",
+  "/manifest.webmanifest?v=6",
 ];
 
 self.addEventListener("install", event => {
@@ -41,8 +46,8 @@ self.addEventListener("push", event => {
   catch { message = { body: event.data?.text() || "Une information est disponible dans votre espace étudiant." }; }
   event.waitUntil(self.registration.showNotification(message.title || "ESPACE ETUDIANT IRGIB", {
     body: message.body || "Une information est disponible dans votre espace étudiant.",
-    icon: "/assets/pwa-192-v4.png",
-    badge: "/assets/pwa-192-v4.png",
+    icon: "/assets/pwa-192-v6.png",
+    badge: "/assets/pwa-192-v6.png",
     tag: message.tag || "irgib-notification",
     data: { url: message.url || "/etudiant/" },
   }));
@@ -55,7 +60,10 @@ self.addEventListener("fetch", event => {
 
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+      if (response.ok) {
+        const responseForCache = response.clone();
+        void caches.open(CACHE_NAME).then(cache => cache.put(request, responseForCache)).catch(() => {});
+      }
       return response;
     }).catch(async () => (await caches.match(request)) || (await caches.match("/etudiant/")) || Response.error()));
     return;
@@ -63,7 +71,10 @@ self.addEventListener("fetch", event => {
 
   if (["script", "style", "image", "font"].includes(request.destination)) {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+      if (response.ok) {
+        const responseForCache = response.clone();
+        void caches.open(CACHE_NAME).then(cache => cache.put(request, responseForCache)).catch(() => {});
+      }
       return response;
     })));
   }

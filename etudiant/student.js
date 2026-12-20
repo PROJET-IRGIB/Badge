@@ -160,12 +160,9 @@
   let blockedAccountNotice = "";
   let cardSuspensionNotice = "";
   let pendingAccountNotice = "";
-  let renderedCardKey = "";
   let photoSignedUrl = "";
   let photoSignedPath = "";
   let photoSignedUntil = 0;
-  let authorityMarkUrl = "";
-  let authorityMarkUntil = 0;
 
   const getApplication = () => application;
   const cardKey = app => app ? [app.id, app.status, app.finalMatricule, app.photoPath, app.firstName, app.lastName, app.birthDate, app.sex, app.countryOfOrigin || profile?.countryOfOrigin || "", app.program, app.level, app.site, profile?.cardSuspendedAt || ""].join("|") : "";
@@ -184,13 +181,6 @@
     photoSignedPath = app.photoPath;
     photoSignedUntil = Date.now() + 3600 * 1000;
     app.photo = photoSignedUrl;
-  }
-  async function loadAuthorityMark() {
-    if (authorityMarkUrl && authorityMarkUntil - Date.now() > 120000) return;
-    const { data } = await db.storage.from("irgib-official-assets").createSignedUrl("official/director-stamp-signature.png", 3600);
-    authorityMarkUrl = data?.signedUrl || "";
-    authorityMarkUntil = Date.now() + 3600 * 1000;
-    D.setAuthorityMarkUrl(authorityMarkUrl);
   }
   const approvalNoticeKey = app => `irgib-approval-notice:${currentUser?.id || "student"}:${app?.id || "none"}`;
   const fromProfileRow = row => row && ({ userId: row.user_id, firstName: row.first_name, lastName: row.last_name, email: row.email, phone: row.phone, sex: row.sex, program: row.program, level: row.level, site: row.site, birthDate: row.birth_date, originGroup: row.origin_group || "", countryOfOrigin: row.country_of_origin || "", accountStatus: row.account_status || "pending", accountRejectionReason: row.account_rejection_reason || "", emailVerifiedAt: row.email_verified_at || null, bannedAt: row.banned_at || null, banReason: row.ban_reason || "", cardSuspendedAt: row.card_suspended_at || null });
@@ -224,7 +214,6 @@
     if (appError) throw appError;
     application = fromApplicationRow(apps?.[0]);
     await attachPhotoUrl(application);
-    await loadAuthorityMark();
     const { data: records, error: attendanceError } = await db.from("attendance_records").select("status,attended_at,session_id,marked_by,attendance_sessions!inner(site,program,level,session_day,course_title,course_slot,ends_at)").eq("student_id", currentUser.id).order("attended_at", { ascending: false, nullsFirst: false });
     if (attendanceError) throw attendanceError;
     attendanceRows = (records || []).map(row => ({ sessionId: row.session_id, markedBy: row.marked_by, createdAt: row.attended_at, sessionCode: row.session_id.slice(0, 8), courseTitle: row.attendance_sessions.course_title || "Séance du jour", courseSlot: row.attendance_sessions.course_slot || 1, endsAt: row.attendance_sessions.ends_at, status: row.status, site: row.attendance_sessions.site, program: row.attendance_sessions.program, level: row.attendance_sessions.level, day: row.attendance_sessions.session_day }));
@@ -292,31 +281,22 @@
     hero.classList.add("hero-in");
   }
   const selectStudentView = view => {
-    if (view === "request" && application?.status === "approved") view = "card";
+    if (view === "request" && application?.status === "approved") view = "news";
     hideRepresentativeDailyQr();
     document.querySelectorAll(".student-view").forEach(section => section.classList.toggle("active", section.id === `student-view-${view}`));
     document.querySelectorAll(".student-tabs [data-student-view]").forEach(button => button.classList.toggle("active", button.dataset.studentView === view));
     if (view === "attendance") { renderAttendance(); }
     if (view === "news") { void loadAnnouncements(); }
-    if (view === "card") {
-      if (application?.status === "approved") {
-        try { localStorage.setItem(approvalNoticeKey(application), "shown"); } catch {}
-        byId("notification-banner").style.display = "none";
-      }
-      renderMyCard();
-    }
     if (view === "profile") { renderProfile(); }
   };
   function configureStudentNavigation(app) {
     const approved = app?.status === "approved";
-    const cardTab = byId("student-home-tab");
     const requestTab = byId("student-card-tab");
-    cardTab.dataset.studentView = "card";
-    cardTab.textContent = "Ma carte";
+    byId("student-home-tab").dataset.studentView = "news";
     requestTab.dataset.studentView = "request";
     requestTab.textContent = "Demande";
     requestTab.hidden = approved;
-    if (approved && byId("student-view-request").classList.contains("active")) selectStudentView("card");
+    if (approved && byId("student-view-request").classList.contains("active")) selectStudentView("news");
   }
   const populateRequestForm = () => {
     const app = getApplication();
@@ -340,9 +320,9 @@
       const noticeKey = approvalNoticeKey(app);
       let alreadyShown = false;
       try { alreadyShown = localStorage.getItem(noticeKey) === "shown"; } catch {}
-      if (alreadyShown || document.querySelector("#student-view-card.active")) { node.style.display = "none"; return; }
+      if (alreadyShown) { node.style.display = "none"; return; }
       try { localStorage.setItem(noticeKey, "shown"); } catch {}
-      node.innerHTML = `<strong>Votre carte est approuvée.</strong> Votre matricule définitif est <b>${esc(app.finalMatricule)}</b>. Votre carte est disponible dans « Ma carte ».`;
+      node.innerHTML = `<strong>Votre badge est approuvé.</strong> Votre matricule définitif est <b>${esc(app.finalMatricule)}</b>. Contactez l’administration de votre site pour connaître les modalités de paiement et de retrait du badge papier.`;
     } else if (app.status === "rejected") {
       node.innerHTML = `<strong>Votre demande a été rejetée.</strong> ${esc(app.rejectionReason || "Consultez l’administration de votre site d’apprentissage pour la suite.")}`;
     } else {
@@ -374,57 +354,6 @@
       byId("request-photo").required = true;
       byId("photo-preview").innerHTML = "<span>Aucune photo sélectionnée</span>";
     });
-  }
-
-  function drawCard(app) {
-    const zone = byId("student-card-zone");
-    const key = cardKey(app);
-    if (renderedCardKey === key && zone.querySelector(".card-v2-front")) {
-      const photo = zone.querySelector(".card-v2-portrait img");
-      if (photo && app.photo && photo.getAttribute("src") !== app.photo) photo.src = app.photo;
-      return;
-    }
-    renderedCardKey = key;
-    const qrPayload = `IRGIB-CARTE:${app.finalMatricule}`;
-    zone.innerHTML = D.cardHtml({ ...app, countryOfOrigin: app.countryOfOrigin || profile?.countryOfOrigin || "" }, "card-qr");
-    const qrHost = byId("card-qr");
-    if (profile?.cardSuspendedAt) {
-      qrHost.innerHTML = `<span class="card-suspended-qr">Carte temporairement désactivée</span>`;
-      return;
-    }
-    if (window.QRCode && app.finalMatricule) {
-      new QRCode(qrHost, { text: qrPayload, width: 256, height: 256, colorDark: "#102a39", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
-      const canvas = qrHost.querySelector("canvas");
-      try {
-        if (canvas?.width && canvas?.height) {
-          const image = document.createElement("img");
-          image.src = canvas.toDataURL("image/png");
-          image.alt = "QR de vérification du badge";
-          image.style.cssText = "display:block;width:100%;height:100%;object-fit:contain;background:#fff";
-          qrHost.replaceChildren(image);
-        }
-      } catch { /* La sortie QR reste disponible via l’image créée par la bibliothèque. */ }
-      if (!qrHost.querySelector("img")) qrHost.innerHTML = `<div class="qr-fallback">QR indisponible</div>`;
-    } else qrHost.innerHTML = `<div class="qr-fallback">${app.finalMatricule ? "QR indisponible" : "QR après approbation"}</div>`;
-  }
-
-  function renderMyCard() {
-    const app = getApplication();
-    const status = byId("my-card-status");
-    const zone = byId("student-card-zone");
-    zone.closest(".student-card-panel")?.classList.toggle("has-approved-card", Boolean(app && app.status === "approved"));
-    if (!app || app.status !== "approved") {
-      renderedCardKey = "";
-      zone.style.display = "none";
-      status.innerHTML = app ? `<div class="pending-card"><span class="status ${app.status === "rejected" ? "rejected" : "pending"}">${app.status === "rejected" ? "Demande rejetée" : "En attente d’approbation"}</span><h3>${app.status === "rejected" ? "Votre carte n’est pas encore disponible." : "La carte apparaîtra après validation."}</h3><p>Matricule temporaire : <b>${esc(app.temporaryMatricule)}</b></p><p class="small muted">Le matricule définitif et le QR de la carte sont créés après approbation.</p></div>` : `<div class="pending-card"><h3>Envoyez d’abord votre demande de badge.</h3><p class="small muted">Un matricule temporaire sera créé à l’envoi. La carte et son QR seront disponibles après approbation.</p></div>`;
-      return;
-    }
-    status.innerHTML = profile?.cardSuspendedAt
-      ? `<div class="notice card-suspension-notice" role="status"><strong>Carte temporairement désactivée.</strong><p>Ce badge ne peut plus être utilisé pour le moment. Rapprochez-vous de l’administration de votre site pour régulariser votre situation.</p></div>`
-      : "";
-    if (zone.style.display !== "none" && renderedCardKey === cardKey(app) && zone.querySelector(".card-v2-front")) return;
-    zone.style.display = "block";
-    drawCard(app);
   }
 
   function renderProfile() {
@@ -535,7 +464,7 @@
 
   async function showCampusNotification(title, body, tag, url) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    const options = { body, icon: "/assets/pwa-192-v4.png", badge: "/assets/pwa-192-v4.png", tag, data: { url } };
+    const options = { body, icon: "/assets/pwa-192-v5.png", badge: "/assets/pwa-192-v5.png", tag, data: { url } };
     try {
       if ("serviceWorker" in navigator) (await navigator.serviceWorker.ready).showNotification(title, options);
       else { const notification = new Notification(title, options); notification.onclick = () => { window.focus(); window.location.href = url; }; }
@@ -1000,7 +929,6 @@
         else if (profile && Object.hasOwn(payload.new || {}, "card_suspended_at")) {
           if (payload.new.card_suspended_at) { showCardSuspended("Votre carte a été temporairement désactivée par l’administration de votre site. L’accès à votre espace étudiant est suspendu. Contactez l’administration de votre site."); return; }
           profile.cardSuspendedAt = payload.new.card_suspended_at || null;
-          renderMyCard();
           renderProfile();
         }
       })
@@ -1011,10 +939,9 @@
           if (application) applicationSummary(application);
           configureStudentNavigation(application);
           renderNotification(application);
-          renderMyCard();
           if (oldStatus !== "approved" && application?.status === "approved") {
-            selectStudentView("card");
-            void showCampusNotification("Votre badge IRGIB est approuvé", `Votre matricule définitif est ${application.finalMatricule}. Votre carte est disponible dans votre espace.`, `badge-approved-${application.id}`, "/etudiant/#card");
+            selectStudentView("news");
+            void showCampusNotification("Votre badge IRGIB est approuvé", `Votre matricule définitif est ${application.finalMatricule}. Contactez l’administration de votre site pour le paiement et le retrait du badge papier.`, `badge-approved-${application.id}`, "/etudiant/#news");
           }
         }
         catch { byId("login-message").textContent = "La mise à jour de votre dossier est temporairement indisponible."; }
@@ -1030,7 +957,7 @@
         void loadAnnouncements();
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campus_site_contacts", filter: `site=eq.${profile.site}` }, async () => {
-        try { await loadStudentData(); renderSiteInfo(); renderMyCard(); }
+        try { await loadStudentData(); renderSiteInfo(); }
         catch { /* L’actualisation périodique récupérera les coordonnées en cas d’interruption. */ }
       }).subscribe();
     showHeroGreeting(profile.firstName);
@@ -1041,11 +968,12 @@
     renderProfile();
     if (app) applicationSummary(app);
     else { byId("request-form-wrap").style.display = "block"; byId("request-readonly").style.display = "none"; populateRequestForm(); }
-    renderMyCard();
     renderAttendance();
     if (location.hash === "#news") selectStudentView("news");
-    else if (location.hash === "#card") selectStudentView("card");
-    else selectStudentView("card");
+    else if (location.hash === "#attendance") selectStudentView("attendance");
+    else if (location.hash === "#request" && application?.status !== "approved") selectStudentView("request");
+    else if (application?.status === "approved") selectStudentView("news");
+    else selectStudentView("request");
   }
 
   async function leaveExpiredStudentSession() {
@@ -1057,7 +985,6 @@
     profile = null;
     application = null;
     attendanceRows = [];
-    renderedCardKey = "";
     photoSignedUrl = "";
     photoSignedPath = "";
     photoSignedUntil = 0;
@@ -1608,7 +1535,7 @@
       application.photo = signed?.signedUrl || "";
       if (selectedPhotoPreviewUrl) URL.revokeObjectURL(selectedPhotoPreviewUrl);
       selectedPhotoPreviewUrl = ""; selectedPhotoBlob = null;
-      applicationSummary(application); renderNotification(application); renderProfile(); renderMyCard(); renderAttendance();
+      applicationSummary(application); renderNotification(application); renderProfile(); renderAttendance();
       byId("request-status-box").innerHTML = `<span>Statut</span><strong>En attente · ${esc(application.temporaryMatricule)}</strong>`;
       try { window.IRGIBDialog.notify("Votre demande de badge a été transmise à l’administration."); } catch {}
     } catch (error) {
@@ -1631,7 +1558,7 @@
   document.querySelectorAll(".student-tabs [data-student-view]").forEach(button => button.addEventListener("click", () => selectStudentView(button.dataset.studentView)));
   window.addEventListener("hashchange", () => {
     const view = location.hash.replace(/^#/, "");
-    if (["news", "card", "attendance", "request", "profile"].includes(view) && currentUser) selectStudentView(view);
+    if (["news", "attendance", "request", "profile"].includes(view) && currentUser) selectStudentView(view);
   });
   byId("start-scan").addEventListener("click", startCamera);
   byId("stop-scan").addEventListener("click", stopCamera);
@@ -1693,7 +1620,7 @@
   });
   db.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") {
-      hideRepresentativeDailyQr(); representativeHasPin = false; currentUser = null; profile = null; application = null; attendanceRows = []; renderedCardKey = ""; photoSignedUrl = ""; photoSignedPath = ""; photoSignedUntil = 0;
+      hideRepresentativeDailyQr(); representativeHasPin = false; currentUser = null; profile = null; application = null; attendanceRows = []; photoSignedUrl = ""; photoSignedPath = ""; photoSignedUntil = 0;
       if (blockedAccountNotice) { setScreen("banned-screen"); byId("banned-account-message").textContent = blockedAccountNotice; }
       else if (cardSuspensionNotice) { setScreen("card-suspended-screen"); byId("card-suspended-message").textContent = cardSuspensionNotice; }
       else if (pendingAccountNotice) { setScreen("account-pending-screen"); byId("account-pending-message").textContent = pendingAccountNotice; }
@@ -1734,7 +1661,6 @@
       if (beforeApp !== cardKey(application)) {
         if (application) applicationSummary(application);
         renderNotification(application);
-        renderMyCard();
       }
       if (beforeAttendance !== attendanceKey(attendanceRows)) renderAttendance();
       if (Date.now() - lastNewsRefresh > 120000) void loadAnnouncements();
