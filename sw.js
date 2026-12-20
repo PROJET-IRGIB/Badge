@@ -1,7 +1,7 @@
-const CACHE_NAME = "irgib-student-shell-v83";
+const CACHE_NAME = "irgib-student-shell-v84";
 const APP_SHELL = [
   "/etudiant/",
-  "/assets/styles.css?v=20261220g",
+  "/assets/styles.css?v=20261220h",
   "/assets/guided-tour.js?v=20261107b",
   "/assets/dialog.js?v=20261030a",
   "/assets/card-print.js",
