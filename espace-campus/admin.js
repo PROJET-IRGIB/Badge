@@ -61,8 +61,6 @@
   let adminAuthGeneration = 0;
   let adminRealtimeChannel = null;
   const selectedCardIds = new Set();
-  let authorityMarkUrl = "";
-  let authorityMarkUntil = 0;
   const applications = () => applicationsCache;
   const approved = () => applications().filter(item => item.status === "approved");
   const siteName = id => D.getSite(id).city;
@@ -74,13 +72,6 @@
   }
   async function loadAdminData(generation) {
     assertAdminSession(generation);
-    if (!authorityMarkUrl || authorityMarkUntil - Date.now() <= 120000) {
-      const { data: officialAsset } = await adminClient.storage.from("irgib-official-assets").createSignedUrl("official/director-stamp-signature.png", 3600);
-      assertAdminSession(generation);
-      authorityMarkUrl = officialAsset?.signedUrl || "";
-      authorityMarkUntil = Date.now() + 3600 * 1000;
-      D.setAuthorityMarkUrl(authorityMarkUrl);
-    }
     const rows = [];
     for (let from = 0; ; from += 500) {
       let query = adminClient.from("badge_applications").select("*");
@@ -725,7 +716,6 @@
     const requestedAdminId = currentAdminId;
     const selected = approved().filter(item => selectedCardIds.has(item.id));
     if (!selected.length) { toast("Sélectionnez au moins un badge actif."); return; }
-    if (!authorityMarkUrl) { toast("Le cachet officiel n’a pas pu être chargé. Rechargez la page avant de préparer les badges."); return; }
     if (!window.QRCode) { toast("Le générateur QR n’est pas chargé. Rechargez la page puis réessayez."); return; }
     const printWindow = window.open("", "irgib-admin-bulk-cards", "popup,width=980,height=820");
     if (!printWindow) { toast("Autorisez l’ouverture de la fenêtre d’impression pour préparer le PDF."); return; }
@@ -769,9 +759,9 @@
         staging.replaceChildren();
       }
       if (generation !== adminAuthGeneration || !currentAdminId || currentAdminId !== requestedAdminId) { printWindow.close(); return; }
-      const stylesUrl = new URL("../assets/styles.css?v=20261104a", location.href).href;
+      const stylesUrl = new URL("../assets/styles.css?v=20261220c", location.href).href;
       printWindow.document.open();
-      printWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Badges IRGIB AFRICA</title><link rel="stylesheet" href="${stylesUrl}"><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;width:210mm!important;min-width:210mm!important;background:#fff!important}.card-print-sheet{width:210mm;height:297mm;display:grid;place-items:center;overflow:hidden;break-after:page;page-break-after:always}.card-print-sheet:last-child{break-after:auto;page-break-after:auto}.card-print-sheet .card-v2{width:85.6mm!important;height:53.98mm!important;min-width:85.6mm!important;max-width:85.6mm!important;aspect-ratio:auto!important;margin:0!important;padding:2.2mm 2.4mm!important;border-radius:2mm!important;box-shadow:none!important;overflow:hidden!important;break-inside:avoid!important;page-break-inside:avoid!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}.card-print-sheet .card-v2-front{break-after:auto!important;page-break-after:auto!important}.card-print-sheet .card-v2.card-back{display:grid!important;break-before:auto!important;page-break-before:auto!important}.card-print-sheet img{print-color-adjust:exact;-webkit-print-color-adjust:exact}@media print{html,body{width:210mm!important;min-width:210mm!important}.card-print-sheet{height:297mm!important;break-after:page!important;page-break-after:always!important}.card-print-sheet:last-child{break-after:auto!important;page-break-after:auto!important}}.card-print-sheet .card-v2-qr{width:22cqw!important;height:22cqw!important;min-width:22cqw!important;min-height:22cqw!important;padding:.45cqw!important;background:#fff!important;overflow:hidden!important;display:grid!important;place-items:center!important}.card-print-sheet .card-v2-verification{overflow:hidden!important;align-content:end!important;justify-items:center!important}.card-print-sheet .card-v2-qr img{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;background:#fff!important;filter:none!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}</style></head><body>${sheets.join("")}<script src="/assets/card-print.js"></script></body></html>`);
+      printWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Badges IRGIB AFRICA</title><link rel="stylesheet" href="${stylesUrl}"><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;width:210mm!important;min-width:210mm!important;background:#fff!important}.card-print-sheet{width:210mm;height:297mm;display:grid;place-items:center;overflow:hidden;break-after:page;page-break-after:always}.card-print-sheet:last-child{break-after:auto;page-break-after:auto}.card-print-sheet .card-v2{width:70mm!important;height:110mm!important;min-width:70mm!important;max-width:70mm!important;aspect-ratio:auto!important;margin:0!important;padding:2.3cqw!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;break-inside:avoid!important;page-break-inside:avoid!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}.card-print-sheet .card-v2-front{break-after:auto!important;page-break-after:auto!important}.card-print-sheet .card-v2.card-back{display:grid!important;break-before:auto!important;page-break-before:auto!important}.card-print-sheet img{print-color-adjust:exact;-webkit-print-color-adjust:exact}@media print{html,body{width:210mm!important;min-width:210mm!important}.card-print-sheet{height:297mm!important;break-after:page!important;page-break-after:always!important}.card-print-sheet:last-child{break-after:auto!important;page-break-after:auto!important}}.card-print-sheet .card-v2-qr{width:22cqw!important;height:22cqw!important;min-width:22cqw!important;min-height:22cqw!important;padding:.45cqw!important;background:#fff!important;overflow:hidden!important;display:grid!important;place-items:center!important}.card-print-sheet .card-v2-verification{overflow:hidden!important;align-content:end!important;justify-items:center!important}.card-print-sheet .card-v2-qr img{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;background:#fff!important;filter:none!important;print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}</style></head><body>${sheets.join("")}<script src="/assets/card-print.js"></script></body></html>`);
       printWindow.document.close();
       toast(`PDF préparé pour ${selected.length} badge${selected.length === 1 ? "" : "s"}.`);
     } catch (error) {
@@ -821,9 +811,6 @@
     siteContactsCache = [];
     siteContactsAvailable = false;
     selectedCardIds.clear();
-    authorityMarkUrl = "";
-    authorityMarkUntil = 0;
-    D.setAuthorityMarkUrl("");
     D.applySiteContacts([]);
     document.querySelectorAll("#admin-app .searchbox").forEach(input => { input.value = ""; });
     document.querySelectorAll("#admin-app select").forEach(select => { select.selectedIndex = 0; });
