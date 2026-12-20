@@ -1,4 +1,4 @@
-const CACHE_NAME = "irgib-student-shell-v84";
+const CACHE_NAME = "irgib-student-shell-v85";
 const APP_SHELL = [
   "/etudiant/",
   "/assets/styles.css?v=20261220h",
@@ -13,11 +13,11 @@ const APP_SHELL = [
   "/assets/benin-coat-of-arms.png",
   "/assets/irgib-seal-transparent.png",
   "/assets/irgib-seal-white.png",
-  "/assets/pwa-192-v6.png",
-  "/assets/pwa-512-v6.png",
+  "/assets/pwa-192-v7.png",
+  "/assets/pwa-512-v7.png",
   "/assets/push-config.js?v=20261024c",
   "/assets/bootstrap.js?v=backend5",
-  "/manifest.webmanifest?v=6",
+  "/manifest.webmanifest?v=7",
 ];
 
 self.addEventListener("install", event => {
@@ -43,8 +43,8 @@ self.addEventListener("push", event => {
   catch { message = { body: event.data?.text() || "Une information est disponible dans votre espace étudiant." }; }
   event.waitUntil(self.registration.showNotification(message.title || "ESPACE ETUDIANT IRGIB", {
     body: message.body || "Une information est disponible dans votre espace étudiant.",
-    icon: "/assets/pwa-192-v6.png",
-    badge: "/assets/pwa-192-v6.png",
+    icon: "/assets/pwa-192-v7.png",
+    badge: "/assets/pwa-192-v7.png",
     tag: message.tag || "irgib-notification",
     data: { url: message.url || "/etudiant/" },
   }));
